@@ -229,6 +229,14 @@
       '<label class="check"><input type="checkbox" name="consent" required ' + (f.consent ? "checked" : "") + '><span>Send me Vector news, voems and ticket drops on WhatsApp, SMS and email. I can leave any time. See the <a href="#privacy">privacy policy</a>.</span></label>' +
       '<button class="btn ' + (kind === "reserve" ? "ink" : "hot") + '" type="submit">' + esc(cta) + "</button></form>";
   }
+  function vipContactCard() {
+    const contact = helpLine();
+    const digits = contact.tel.replace(/[^0-9]/g, "");
+    if (!digits) return "";
+    const message = "Hi Vector team, I'm interested in a VIP ticket for CUE-RATED Edition 01.";
+    return '<section class="wrap cart" aria-label="VIP tickets" style="margin-top:18px"><div class="section-head"><h2>VIP</h2><span class="small mute">By enquiry</span></div><p class="soft">For VIP tickets, contact the team directly.</p><div class="row"><a class="btn hot" href="https://wa.me/' + digits + '?text=' + encodeURIComponent(message) + '" target="_blank" rel="noopener noreferrer">WhatsApp us</a><a class="btn" href="tel:' + esc(contact.tel) + '">Call us</a></div></section>';
+  }
+
   let bookSec = null, bookQty = 1;
   function bookPage() { // public site before the database is connected: pick a section and a quantity; the team assigns seats
     const e = VS.merged().event, t = S.myTicket, prices = VS.merged().prices, max = C.maxSeatsPerOrder || 6;
@@ -251,7 +259,7 @@
     }).join("") + "</div>").join("");
     return '<header class="page-head"><h1>Secure your seat</h1><p class="soft">' + esc(e.dateLabel) + ". " + esc(e.venue) + ", " + esc(e.city) + ". " + esc(e.doors) + ". Edition 01 of CUE-RATED by You: a 14-track set curated by " + esc(C.series.editions[0].curator) + ", performed live by Vector.</p></header>" +
       (t ? '<div class="my-ticket"><div><div class="small mute">Your ticket</div><div class="dot">' + esc(t.code) + '</div><div class="small">' + esc((t.seats || []).join(", ")) + ", " + esc(STATUS_WORD[VS.myStatus()] || "") + '</div></div><a class="btn hot" href="#ticket">' + (VS.myStatus() === "paid" ? "Show my ticket" : VS.myStatus() === "awaiting" ? "Finish paying" : "See status") + "</a></div>" : "") +
-      note() + '<div class="stage-bar">STAGE</div><div class="sections">' + C.sections.map((s) => '<button class="sec ' + (s.id === sec.id ? "on" : "") + '" data-sec="' + s.id + '" aria-pressed="' + (s.id === sec.id) + '"><span><span class="wide">' + esc(s.name) + '</span><br><span class="small">' + priceOf(s.id) + '</span></span><span style="text-align:right"><span class="dot">' + seatsLeft(s) + '</span><br><span class="small">left</span></span></button>').join("") + "</div>" +
+      note() + vipContactCard() + '<div class="pay-h wrap"><span>1</span> General Access — ₦20,000</div><div class="stage-bar">STAGE</div><div class="sections">' + C.sections.map((s) => '<button class="sec ' + (s.id === sec.id ? "on" : "") + '" data-sec="' + s.id + '" aria-pressed="' + (s.id === sec.id) + '"><span><span class="wide">' + esc(s.name) + '</span><br><span class="small">' + priceOf(s.id) + '</span></span><span style="text-align:right"><span class="dot">' + seatsLeft(s) + '</span><br><span class="small">left</span></span></button>').join("") + "</div>" +
       '<div class="seat-rows" aria-label="' + esc(sec.name) + ' seats">' + rows + '</div><div class="keys"><span><i></i>Open</span><span><i class="k-sel"></i>Your pick</span><span><i class="k-taken"></i>Taken</span>' + (t ? '<span><i class="k-mine"></i>Yours</span>' : "") + "</div>" +
       '<p class="wrap small mute" style="margin-top:10px">Sample layout until the venue plan is final. Up to ' + C.maxSeatsPerOrder + " seats per order.</p>" +
       (sel.length ? '<div class="cart"><p style="font-weight:800;font-size:18px">' + sel.length + " seat" + (sel.length > 1 ? "s" : "") + ": " + esc(sel.join(", ")) + (total ? ", " + naira(total) : "") + "</p>" + fanForm("reserve", "Reserve and pay by transfer") + '<p class="small" style="margin-top:10px">Next: transfer ' + (total ? naira(total) : "the total") + ', then send your screenshot on WhatsApp. Your QR ticket unlocks once we confirm. <a href="#terms">Ticket terms</a>.</p></div>' : "");
