@@ -567,6 +567,8 @@
     }
     const go = e.target.closest("[data-sec-go]");
     if (go) activeSec = go.getAttribute("data-sec-go");
+    const bookArea = e.target.closest('[data-act="book-sec"]');
+    if (bookArea) { bookSec = bookArea.getAttribute("data-sec"); render(); return; }
     const sec = e.target.closest("[data-sec]");
     if (sec) { activeSec = sec.getAttribute("data-sec"); const y = window.scrollY; render(); window.scrollTo(0, y); return; }
     const pf = e.target.closest("[data-pref]");
