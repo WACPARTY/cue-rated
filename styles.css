@@ -687,3 +687,26 @@ html[data-skin="poster"] .cart .btn.ink, html[data-skin="poster"] .cart button[t
 .adm-mrow.ok { background: #f3ec0a; color: #b81226; }
 .adm-mrow.short, .adm-mrow.unknown { border-style: dashed; }
 .adm-mrow.done { opacity: .6; }
+
+/* Tables enquiry actions: clear, high-contrast calls to action on the poster skin. */
+html[data-skin="poster"] .table-contact-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+html[data-skin="poster"] .table-contact-actions .btn {
+  flex: 1 1 150px;
+  min-height: 56px;
+  padding: 0 18px;
+  justify-content: center;
+  background: #b81226;
+  border: 2px solid #b81226;
+  color: #f3ec0a;
+  font-weight: 900;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+html[data-skin="poster"] .table-contact-actions .btn:focus-visible,
+html[data-skin="poster"] .table-contact-actions .btn:hover {
+  background: #f3ec0a;
+  border-color: #b81226;
+  color: #b81226;
+  outline: 3px solid #b81226;
+  outline-offset: 2px;
+}
