@@ -35,8 +35,8 @@ window.VECTOR_CONFIG = {
   requirePhoneCode: false, // switch on once an SMS or WhatsApp code provider is set up in Supabase
 
   // Production backend. Leave empty for preview mode.
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  supabaseUrl: "https://quvrlfvgcgcaddjkelbm.supabase.co",
+  supabaseAnonKey: "sb_publishable_WCccBQJEVUCWKE4qiu0yDw_-nv16SM9",
   paystackPublicKey: "",
 
   event: {
