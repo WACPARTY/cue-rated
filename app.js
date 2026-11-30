@@ -229,29 +229,33 @@
       '<label class="check"><input type="checkbox" name="consent" required ' + (f.consent ? "checked" : "") + '><span>Send me Vector news, voems and ticket drops on WhatsApp, SMS and email. I can leave any time. See the <a href="#privacy">privacy policy</a>.</span></label>' +
       '<button class="btn ' + (kind === "reserve" ? "ink" : "hot") + '" type="submit">' + esc(cta) + "</button></form>";
   }
-  function vipContactCard() {
+  function tablesContactCard() {
     const contact = helpLine();
     const digits = contact.tel.replace(/[^0-9]/g, "");
     if (!digits) return "";
-    const message = "Hi Vector team, I'm interested in a VIP ticket for CUE-RATED Edition 01.";
-    return '<section class="wrap cart" aria-label="VIP tickets" style="margin-top:18px"><div class="section-head"><h2>VIP</h2><span class="small mute">By enquiry</span></div><p class="soft">For VIP tickets, contact the team directly.</p><div class="row"><a class="btn hot" href="https://wa.me/' + digits + '?text=' + encodeURIComponent(message) + '" target="_blank" rel="noopener noreferrer">WhatsApp us</a><a class="btn" href="tel:' + esc(contact.tel) + '">Call us</a></div></section>';
+    const message = "Hi Vector team, I'm interested in a Tables ticket for CUE-RATED Edition 01.";
+    return '<section class="wrap cart" aria-label="Tables tickets" style="margin-top:18px"><div class="section-head"><h2>Tables</h2><span class="small mute">By enquiry</span></div><p class="soft">For table reservations, contact the team directly.</p><div class="row table-contact-actions"><a class="btn" href="https://wa.me/' + digits + '?text=' + encodeURIComponent(message) + '" target="_blank" rel="noopener noreferrer">WhatsApp us</a><a class="btn" href="tel:' + esc(contact.tel) + '">Call us</a></div></section>';
   }
+  function generalSections() { return C.sections.filter((s) => String(s.name || "").toLowerCase() !== "tables"); }
 
   let bookSec = null, bookQty = 1;
   function bookPage() { // public site before the database is connected: pick a section and a quantity; the team assigns seats
     const e = VS.merged().event, t = S.myTicket, prices = VS.merged().prices, max = C.maxSeatsPerOrder || 6;
-    bookSec = bookSec || (C.sections[1] || C.sections[0]).id;
+    const areas = generalSections();
+    bookSec = areas.some((s) => s.id === bookSec) ? bookSec : (areas[0] || C.sections[0]).id;
     const price = Number(prices[bookSec]) || 0, total = price * bookQty;
     return '<header class="page-head"><h1>Secure your seat</h1><p class="soft">' + esc(e.dateLabel) + ", " + esc(e.doors) + ". " + esc(e.venue) + ", " + esc(e.city) + ". Pick your section and how many. We confirm your transfer and send your seat numbers on WhatsApp.</p></header>" +
-      (t ? '<div class="my-ticket"><div><div class="small mute">Your order</div><div class="dot">' + esc(t.code) + '</div><div class="small">' + esc(seatText(t)) + ", " + esc(STATUS_WORD[VS.myStatus()] || "") + '</div></div><a class="btn hot" href="#ticket">' + (VS.myStatus() === "awaiting" ? "Finish paying" : "See status") + "</a></div>" : "") + note() + vipContactCard() +
-      '<div class="wrap"><h2 class="pay-h"><span>1</span> General Access — ' + naira(price) + '</h2><p class="small mute">Choose your area</p><div class="book-secs">' + C.sections.map((x) => '<button type="button" class="book-sec' + (x.id === bookSec ? " on" : "") + '" data-act="book-sec" data-sec="' + x.id + '" aria-pressed="' + (x.id === bookSec) + '"><b>' + esc(x.name) + "</b><span>" + priceOf(x.id) + "</span></button>").join("") + "</div>" +
+      (t ? '<div class="my-ticket"><div><div class="small mute">Your order</div><div class="dot">' + esc(t.code) + '</div><div class="small">' + esc(seatText(t)) + ", " + esc(STATUS_WORD[VS.myStatus()] || "") + '</div></div><a class="btn hot" href="#ticket">' + (VS.myStatus() === "awaiting" ? "Finish paying" : "See status") + "</a></div>" : "") + note() + tablesContactCard() +
+      '<div class="wrap"><h2 class="pay-h"><span>1</span> General Access — ' + naira(price) + '</h2><p class="small mute">Choose your preferred area</p><div class="book-secs">' + areas.map((x) => '<button type="button" class="book-sec' + (x.id === bookSec ? " on" : "") + '" data-act="book-sec" data-sec="' + x.id + '" aria-pressed="' + (x.id === bookSec) + '"><b>' + esc(x.name) + "</b><span>" + priceOf(x.id) + "</span></button>").join("") + "</div>" +
       '<h2 class="pay-h"><span>2</span> How many</h2><div class="book-qty"><button type="button" data-act="book-qty" data-d="-1" aria-label="One less"' + (bookQty <= 1 ? " disabled" : "") + '>−</button><b aria-live="polite">' + bookQty + '</b><button type="button" data-act="book-qty" data-d="1" aria-label="One more"' + (bookQty >= max ? " disabled" : "") + '>+</button><span>' + (total ? naira(total) : "") + "</span></div>" +
       '<h2 class="pay-h"><span>3</span> Your details</h2><div class="cart" style="margin:0">' + fanForm("book", "Continue to payment") + '<p class="small" style="margin-top:10px">Next: transfer ' + (total ? naira(total) : "the total") + ' and send your screenshot on WhatsApp. Up to ' + max + ' per order. <a href="#terms">Ticket terms</a>.</p></div></div>';
   }
   function seatText(t) { return t.section ? t.qty + " × " + (t.sectionName || t.section) + (t.seats && t.seats.length ? " (" + t.seats.join(", ") + ")" : ", seats assigned on confirmation") : (t.seats || []).join(", "); }
   function tickets() {
     if (S.offline) return bookPage();
-    const e = VS.merged().event, t = S.myTicket, sec = C.sections.find((s) => s.id === activeSec) || C.sections[0];
+    const e = VS.merged().event, t = S.myTicket, areas = generalSections();
+    const sec = areas.find((s) => s.id === activeSec) || areas[0] || C.sections[0];
+    activeSec = sec.id;
     const sel = Array.from(selected), total = sel.reduce((a, id) => a + (Number(VS.merged().prices[id.split("-")[0]]) || 0), 0);
     const rows = sec.rows.map((r) => '<div class="seat-row" style="--n:' + sec.seats + '"><span class="dot">' + esc(r) + "</span>" + Array.from({ length: sec.seats }, (_, i) => {
       const id = sec.id + "-" + r + "-" + (i + 1), mine = t && (t.seats || []).includes(id), cls = mine ? "mine" : S.seatsTaken[id] ? "taken" : selected.has(id) ? "sel" : "";
@@ -259,7 +263,7 @@
     }).join("") + "</div>").join("");
     return '<header class="page-head"><h1>Secure your seat</h1><p class="soft">' + esc(e.dateLabel) + ". " + esc(e.venue) + ", " + esc(e.city) + ". " + esc(e.doors) + ". Edition 01 of CUE-RATED by You: a 14-track set curated by " + esc(C.series.editions[0].curator) + ", performed live by Vector.</p></header>" +
       (t ? '<div class="my-ticket"><div><div class="small mute">Your ticket</div><div class="dot">' + esc(t.code) + '</div><div class="small">' + esc((t.seats || []).join(", ")) + ", " + esc(STATUS_WORD[VS.myStatus()] || "") + '</div></div><a class="btn hot" href="#ticket">' + (VS.myStatus() === "paid" ? "Show my ticket" : VS.myStatus() === "awaiting" ? "Finish paying" : "See status") + "</a></div>" : "") +
-      note() + vipContactCard() + '<div class="pay-h wrap"><span>1</span> General Access — ₦20,000</div><div class="stage-bar">STAGE</div><div class="sections">' + C.sections.map((s) => '<button class="sec ' + (s.id === sec.id ? "on" : "") + '" data-sec="' + s.id + '" aria-pressed="' + (s.id === sec.id) + '"><span><span class="wide">' + esc(s.name) + '</span><br><span class="small">' + priceOf(s.id) + '</span></span><span style="text-align:right"><span class="dot">' + seatsLeft(s) + '</span><br><span class="small">left</span></span></button>').join("") + "</div>" +
+      note() + tablesContactCard() + '<div class="pay-h wrap"><span>1</span> General Access — ₦20,000</div><p class="wrap small mute">Choose your preferred area</p><div class="stage-bar">STAGE</div><div class="sections">' + areas.map((s) => '<button class="sec ' + (s.id === sec.id ? "on" : "") + '" data-sec="' + s.id + '" aria-pressed="' + (s.id === sec.id) + '"><span><span class="wide">' + esc(s.name) + '</span><br><span class="small">' + priceOf(s.id) + '</span></span><span style="text-align:right"><span class="dot">' + seatsLeft(s) + '</span><br><span class="small">left</span></span></button>').join("") + "</div>" +
       '<div class="seat-rows" aria-label="' + esc(sec.name) + ' seats">' + rows + '</div><div class="keys"><span><i></i>Open</span><span><i class="k-sel"></i>Your pick</span><span><i class="k-taken"></i>Taken</span>' + (t ? '<span><i class="k-mine"></i>Yours</span>' : "") + "</div>" +
       '<p class="wrap small mute" style="margin-top:10px">Sample layout until the venue plan is final. Up to ' + C.maxSeatsPerOrder + " seats per order.</p>" +
       (sel.length ? '<div class="cart"><p style="font-weight:800;font-size:18px">' + sel.length + " seat" + (sel.length > 1 ? "s" : "") + ": " + esc(sel.join(", ")) + (total ? ", " + naira(total) : "") + "</p>" + fanForm("reserve", "Reserve and pay by transfer") + '<p class="small" style="margin-top:10px">Next: transfer ' + (total ? naira(total) : "the total") + ', then send your screenshot on WhatsApp. Your QR ticket unlocks once we confirm. <a href="#terms">Ticket terms</a>.</p></div>' : "");
