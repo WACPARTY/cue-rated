@@ -16,6 +16,8 @@
   let selected = new Set(), activeSec = C.sections[1] ? C.sections[1].id : C.sections[0].id;
   let prevRanks = {}, bumped = new Set(), toast = "", lastCharge = 0, dropRun = 0, codeSent = false, door = null;
   let pending = false;
+  // Form drafts live outside the DOM so a render cannot erase in-progress input.
+  const formDrafts = Object.create(null);
 
   // ---------- routing ----------
   const PAGES = ["home", "site", "listen", "voems", "vote", "tickets", "ticket", "door", "eras", "join", "about", "privacy", "terms", "backstage", "admin"];
@@ -406,15 +408,31 @@
       (fans && fans.length ? '<div class="tablewrap"><table><thead><tr><th>Name</th><th>WhatsApp</th><th>Email</th><th>City</th><th>Ticket</th></tr></thead><tbody>' + fans.map((x) => "<tr><td>" + esc(x.name) + "</td><td>" + esc(x.phone) + "</td><td>" + esc(x.email) + "</td><td>" + esc(x.city) + "</td><td>" + esc(x.ticket ? x.ticket.code : "") + "</td></tr>").join("") + "</tbody></table></div>" : '<p class="soft">No one yet.</p>') + "</div>";
   }
 
+  // ---------- form draft state ----------
+  function rememberForm(form) {
+    if (!form || !form.matches("form[data-form]")) return;
+    const kind = form.getAttribute("data-form");
+    formDrafts[kind] = Array.from(form.elements).filter((el) => el.name).map((el) => ({
+      name: el.name, type: el.type, value: el.value, checked: el.checked,
+    }));
+  }
+  function restoreFormDrafts() {
+    app.querySelectorAll("form[data-form]").forEach((form) => {
+      const fields = formDrafts[form.getAttribute("data-form")];
+      if (!fields) return;
+      fields.forEach((field) => {
+        const el = Array.from(form.elements).find((item) => item.name === field.name && item.type === field.type);
+        if (!el) return;
+        if (field.type === "checkbox" || field.type === "radio") el.checked = field.checked;
+        else el.value = field.value;
+      });
+    });
+  }
+
   // ---------- render ----------
   function render() {
-    // Preserve partially completed forms across background refreshes and UI renders.
-    const savedForms = Array.from(app.querySelectorAll("form[data-form]")).map((form) => ({
-      kind: form.getAttribute("data-form"),
-      fields: Array.from(form.elements).filter((el) => el.name).map((el) => ({
-        name: el.name, type: el.type, value: el.value, checked: el.checked,
-      })),
-    }));
+    // Capture the live DOM before replacement; drafts then survive focus/keyboard refreshes.
+    app.querySelectorAll("form[data-form]").forEach(rememberForm);
     route();
     document.documentElement.dataset.skin = view === "backstage" ? "" : "poster";
     if (view === "home" && S.mode !== "loading" && window.CueLanding) { window.CueLanding.mount(app); root.style.removeProperty("--hot"); return; }
@@ -426,16 +444,7 @@
     const head = cueV ? '<header class="cp-top"><a class="cp-back" href="#home" aria-label="Back to CUE-RATED">← <span class="pr-c">CUE-</span><span class="pr-r">RATED</span></a><a class="cp-btn sm" href="' + (view === "ticket" ? "#tickets" : "#ticket") + '">' + (view === "ticket" ? "Tickets" : "My ticket") + "</a></header>" : ticker() + top() + menu();
     const tail = cueV ? '<footer class="cue-foot"><a href="#home">CUE-RATED</a><a href="tel:+2349024571669">Contact +234 902 457 1669</a><a href="#site">Vector</a><a href="#terms">Ticket terms</a><a href="#privacy">Privacy</a></footer>' : view === "eras" ? "" : foot();
     app.innerHTML = strip() + head + '<main id="main"' + (bar && !cueV ? ' class="has-bar"' : "") + ">" + body + "</main>" + tail + (cueV ? "" : bar);
-    savedForms.forEach((saved) => {
-      const form = Array.from(app.querySelectorAll("form[data-form]")).find((el) => el.getAttribute("data-form") === saved.kind);
-      if (!form) return;
-      saved.fields.forEach((field) => {
-        const el = Array.from(form.elements).find((item) => item.name === field.name && item.type === field.type);
-        if (!el) return;
-        if (field.type === "checkbox" || field.type === "radio") el.checked = field.checked;
-        else el.value = field.value;
-      });
-    });
+    restoreFormDrafts();
     document.title = cueV ? "CUE-RATED by You: Edition 01" : "Vector";
     if (view !== "eras") root.style.removeProperty("--hot");
     fitAll();
@@ -620,7 +629,14 @@
     if (act === "copy-crew") { navigator.clipboard.writeText(a.getAttribute("data-link")).then(() => adlib("Gbas!"), () => {}); flash = { text: "Link copied. Send am to your people." }; render(); return; }
     if (act === "del-voem") { await VS.deleteVoem(a.getAttribute("data-id")); flash = { text: "Voem deleted." }; render(); }
   });
+  // Record each keystroke immediately, before any async store refresh can trigger a render.
+  document.addEventListener("input", (e) => {
+    const form = e.target.closest("form[data-form]");
+    if (form) rememberForm(form);
+  });
   document.addEventListener("change", (e) => {
+    const form = e.target.closest("form[data-form]");
+    if (form) rememberForm(form);
     const p = e.target.closest("[data-pick]");
     if (!p) return;
     const id = p.getAttribute("data-pick");
@@ -638,6 +654,7 @@
       if (kind === "join") {
         const fan = readFan(form);
         await VS.join(fan);
+        delete formDrafts[kind];
         if (VS.needsCode()) { await VS.requestCode(fan.phone); flash = { text: "Code sent to " + fan.phone + "." }; }
         else { flash = { text: "You’re in the Pit. Drops come to you first." }; location.hash = "#home"; }
       }
@@ -649,11 +666,13 @@
       }
       if (kind === "book") {
         const r = await VS.book(bookSec, bookQty, readFan(form));
+        delete formDrafts[kind];
         flash = { text: "Order started. Your reference is " + r.ticket.code + "." };
         location.hash = "#ticket"; return;
       }
       if (kind === "reserve") {
         const r = await VS.reserve(Array.from(selected), readFan(form)); selected = new Set();
+        if (!(r.missed && r.missed.length)) delete formDrafts[kind];
         const n = VS.merged().vote.ticketPicks;
         flash = r.missed && r.missed.length ? { text: "Done, but " + r.missed.join(", ") + " went to someone else first.", bad: true }
           : { text: "Seats reserved. Your reference is " + r.ticket.code + "." };
