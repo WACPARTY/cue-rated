@@ -298,7 +298,13 @@
       const { data, error } = await this.sb.rpc("reserve_seats", { seat_ids: seatIds, p: fan });
       if (error) throw error;
       await this.refresh();
-      return { ticket: data, missed: [] }; // 'pending_payment' until the fan sends proof and an admin confirms
+      return { ticket: data, missed: [] };
+    },
+    async book(sectionId, quantity, fan) {
+      const { data, error } = await this.sb.rpc("create_section_order", { section_id: sectionId, quantity, p: fan });
+      if (error) throw error;
+      await this.refresh();
+      return { ticket: Object.assign({}, data, { amount: Math.round((data.amount_kobo || 0) / 100) }), missed: [] };
     },
     async claimPaid(claim) { const c = claim || {}; const { error } = await this.sb.rpc("claim_payment", { order_code: S.myTicket.code, sender_name: c.name || null, sender_bank: c.bank || null, sender_amount: c.amount || null }); if (error) throw error; await this.refresh(); },
     async decide(o, status) { const { error } = await this.sb.rpc(status === "paid" ? "confirm_payment" : "reject_payment", { order_code: o.code }); if (error) throw error; await this.refresh(); },
@@ -399,10 +405,20 @@
     myEnergy() { return S.mode === "live" ? (S._mine || 0) : myEnergy(); },
     on(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     async init() {
-      try { if (await live.init()) { backend = live; S.mode = "live"; emit(); return; } } catch (e) { console.warn("live backend unavailable", e); }
+      if (C.supabaseUrl && C.supabaseAnonKey) {
+        try {
+          if (await live.init()) { backend = live; S.mode = "live"; S.offline = false; emit(); return; }
+          throw new Error("Supabase did not initialise.");
+        } catch (e) {
+          console.error("CUE-RATED production database unavailable", e);
+          backend = null; S.mode = "error"; S.offline = true;
+          S.error = e && e.message ? e.message : "The booking database is temporarily unavailable.";
+          emit(); return;
+        }
+      }
       try { if (await artifact.init()) { backend = artifact; S.mode = "preview"; emit(); return; } } catch (e) { console.warn("preview backend unavailable", e); }
       await local.init(); backend = local; S.mode = "local";
-      S.offline = !/^(localhost|127\.|0\.0\.0\.0|\[::1\]|$)/.test(location.hostname); // public site with no database yet: book by section, team assigns seats
+      S.offline = true;
       emit();
     },
     saveConfig: (p) => backend.saveConfig(p),
@@ -415,7 +431,7 @@
     deleteVoem: (id) => backend.deleteVoem(id),
     checkIn: (code) => backend.checkIn(code),
     claimPaid: (claim) => backend.claimPaid(claim),
-    book: (sec, qty, fan) => backend.book(sec, qty, fan),
+    book: (sec, qty, fan) => backend && backend.book ? backend.book(sec, qty, fan) : Promise.reject(new Error("Bookings are paused because the live ticket database is unavailable. Please try again shortly.")),
     decide: (o, status) => backend.decide(o, status),
     release: (o) => backend.release(o),
     guess: (n, song) => backend.guess(n, song),
