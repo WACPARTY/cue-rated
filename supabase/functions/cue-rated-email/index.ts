@@ -42,6 +42,20 @@ Deno.serve(async (req) => {
   try { payload = await req.json(); } catch { return json(400, { error: "Invalid JSON" }); }
   const event = payload.event;
   const orderCode = String(payload.order_code || "").trim().toUpperCase();
+
+  if (event === "admin_test") {
+    const { data: role, error: roleError } = await userClient.rpc("my_role");
+    if (roleError || role !== "admin") return json(403, { error: "Administrator access required" });
+    const testRecipient = "Fawolepeters@gmail.com";
+    const send = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${resendKey}`, "Content-Type": "application/json", "Idempotency-Key": `cue-rated:admin-test:${crypto.randomUUID()}` },
+      body: JSON.stringify({ from: "CUE-RATED Tickets <tickets@vector.wacpeople.com>", to: [testRecipient], subject: "CUE-RATED email delivery test", html: "<div style='font-family:Arial,sans-serif;padding:28px'><p style='letter-spacing:2px;font-weight:bold'>CUE-RATED BY YOU</p><h1>Email delivery is working.</h1><p>This is a controlled test from the CUE-RATED admin desk. No booking or customer ticket was created or changed.</p><p>Sender: tickets@vector.wacpeople.com</p></div>", text: "CUE-RATED email delivery is working. This is a controlled admin test. No booking or customer ticket was created or changed. Sender: tickets@vector.wacpeople.com" }),
+    });
+    const response = await send.json().catch(() => ({}));
+    if (!send.ok) return json(502, { error: "Email provider rejected the test message" });
+    return json(200, { ok: true, test: true, recipient: testRecipient, resend_id: response.id || null });
+  }
   if (!["booking_received", "payment_proof_received", "payment_confirmed"].includes(event || "") || !/^VTV-[A-Z0-9]{6}$/.test(orderCode)) {
     return json(400, { error: "Invalid event or order reference" });
   }
