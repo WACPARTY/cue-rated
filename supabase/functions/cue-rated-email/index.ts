@@ -54,8 +54,8 @@ Deno.serve(async (req) => {
   const isOwner = order.user_id === userData.user.id;
   let isAdmin = false;
   if (!isOwner || event === "payment_confirmed") {
-    const { data } = await userClient.rpc("is_admin");
-    isAdmin = data === true;
+    const { data } = await userClient.rpc("my_role");
+    isAdmin = data === "admin";
   }
   if (event === "payment_confirmed") {
     if (!isAdmin || order.status !== "paid") return json(403, { error: "Only an admin can send a confirmed ticket" });
