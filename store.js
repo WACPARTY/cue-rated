@@ -294,20 +294,42 @@
     },
     async saveConfig(patch) { const { error } = await this.sb.rpc("save_config", { patch }); if (error) throw error; await this.refresh(); },
     async join(fan) { const { error } = await this.sb.rpc("join_fan", { p: fan }); if (error) throw error; await this.refresh(); },
+    async notifyEmail(event, orderCode) {
+      try {
+        const { error } = await this.sb.functions.invoke("cue-rated-email", { body: { event, order_code: orderCode } });
+        if (error) console.warn("CUE-RATED email notification failed:", error.message || error);
+      } catch (err) {
+        console.warn("CUE-RATED email notification failed:", err);
+      }
+    },
     async reserve(seatIds, fan) {
       const { data, error } = await this.sb.rpc("reserve_seats", { seat_ids: seatIds, p: fan });
       if (error) throw error;
       await this.refresh();
+      if (data && data.code) await this.notifyEmail("booking_received", data.code);
       return { ticket: data, missed: [] };
     },
     async book(sectionId, quantity, fan) {
       const { data, error } = await this.sb.rpc("create_section_order", { section_id: sectionId, quantity, p: fan });
       if (error) throw error;
       await this.refresh();
+      if (data && data.code) await this.notifyEmail("booking_received", data.code);
       return { ticket: Object.assign({}, data, { amount: Math.round((data.amount_kobo || 0) / 100) }), missed: [] };
     },
-    async claimPaid(claim) { const c = claim || {}; const { error } = await this.sb.rpc("claim_payment", { order_code: S.myTicket.code, sender_name: c.name || null, sender_bank: c.bank || null, sender_amount: c.amount || null }); if (error) throw error; await this.refresh(); },
-    async decide(o, status) { const { error } = await this.sb.rpc(status === "paid" ? "confirm_payment" : "reject_payment", { order_code: o.code }); if (error) throw error; await this.refresh(); },
+    async claimPaid(claim) {
+      const c = claim || {};
+      const orderCode = S.myTicket && S.myTicket.code;
+      const { error } = await this.sb.rpc("claim_payment", { order_code: orderCode, sender_name: c.name || null, sender_bank: c.bank || null, sender_amount: c.amount || null });
+      if (error) throw error;
+      await this.refresh();
+      if (orderCode) await this.notifyEmail("payment_proof_received", orderCode);
+    },
+    async decide(o, status) {
+      const { error } = await this.sb.rpc(status === "paid" ? "confirm_payment" : "reject_payment", { order_code: o.code });
+      if (error) throw error;
+      await this.refresh();
+      if (status === "paid") await this.notifyEmail("payment_confirmed", o.code);
+    },
     async release(o) { const { error } = await this.sb.rpc("reject_payment", { order_code: o.code }); if (error) throw error; await this.refresh(); },
     async guess(n, song) { const { error } = await this.sb.rpc("guess_cue", { cue_n: n, song }); if (error) throw error; await this.refresh(); },
     async hype(n) { const { error } = await this.sb.rpc("hype_cue", { cue_n: n }); if (error) throw error; await this.refresh(); },
