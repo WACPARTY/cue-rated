@@ -257,7 +257,7 @@
       await this.refresh(); emit();
     },
     async adminSignUp(email, password) {
-      if (email.toLowerCase() !== "fawolepeters@gmail.com") throw new Error("Only the approved administrator email can create the first team account.");
+      if (!["fawolepeters@gmail.com", "vectortheviper@gmail.com"].includes(String(email || "").trim().toLowerCase())) throw new Error("This email is not on the approved CUE-RATED team list.");
       if (String(password || "").length < 8) throw new Error("Use a password with at least 8 characters.");
       const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname + "#admin" } });
       if (error) throw error;
