@@ -136,7 +136,7 @@ begin
   end loop;
 
   insert into orders (user_id, code, seat_ids, amount_kobo)
-  values (uid, 'VTV-' || upper(substr(encode(gen_random_bytes(6), 'hex'), 1, 6)), seat_ids, amount)
+  values (uid, 'VTV-' || upper(substr(encode(extensions.gen_random_bytes(6), 'hex'), 1, 6)), seat_ids, amount)
   returning * into o;
 
   begin
@@ -368,7 +368,7 @@ begin
     amount := amount + (price * 100)::bigint;
   end loop;
   insert into orders (user_id, code, seat_ids, amount_kobo, held_until)
-  values (uid, 'VTV-' || upper(substr(encode(gen_random_bytes(6), 'hex'), 1, 6)), seat_ids, amount, now() + make_interval(hours => hold_h))
+  values (uid, 'VTV-' || upper(substr(encode(extensions.gen_random_bytes(6), 'hex'), 1, 6)), seat_ids, amount, now() + make_interval(hours => hold_h))
   returning * into o;
   begin
     insert into seats (id, user_id, order_id, status, held_until)
