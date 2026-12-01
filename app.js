@@ -408,6 +408,13 @@
 
   // ---------- render ----------
   function render() {
+    // Preserve partially completed forms across background refreshes and UI renders.
+    const savedForms = Array.from(app.querySelectorAll("form[data-form]")).map((form) => ({
+      kind: form.getAttribute("data-form"),
+      fields: Array.from(form.elements).filter((el) => el.name).map((el) => ({
+        name: el.name, type: el.type, value: el.value, checked: el.checked,
+      })),
+    }));
     route();
     document.documentElement.dataset.skin = view === "backstage" ? "" : "poster";
     if (view === "home" && S.mode !== "loading" && window.CueLanding) { window.CueLanding.mount(app); root.style.removeProperty("--hot"); return; }
@@ -419,6 +426,16 @@
     const head = cueV ? '<header class="cp-top"><a class="cp-back" href="#home" aria-label="Back to CUE-RATED">← <span class="pr-c">CUE-</span><span class="pr-r">RATED</span></a><a class="cp-btn sm" href="' + (view === "ticket" ? "#tickets" : "#ticket") + '">' + (view === "ticket" ? "Tickets" : "My ticket") + "</a></header>" : ticker() + top() + menu();
     const tail = cueV ? '<footer class="cue-foot"><a href="#home">CUE-RATED</a><a href="tel:+2349024571669">Contact +234 902 457 1669</a><a href="#site">Vector</a><a href="#terms">Ticket terms</a><a href="#privacy">Privacy</a></footer>' : view === "eras" ? "" : foot();
     app.innerHTML = strip() + head + '<main id="main"' + (bar && !cueV ? ' class="has-bar"' : "") + ">" + body + "</main>" + tail + (cueV ? "" : bar);
+    savedForms.forEach((saved) => {
+      const form = Array.from(app.querySelectorAll("form[data-form]")).find((el) => el.getAttribute("data-form") === saved.kind);
+      if (!form) return;
+      saved.fields.forEach((field) => {
+        const el = Array.from(form.elements).find((item) => item.name === field.name && item.type === field.type);
+        if (!el) return;
+        if (field.type === "checkbox" || field.type === "radio") el.checked = field.checked;
+        else el.value = field.value;
+      });
+    });
     document.title = cueV ? "CUE-RATED by You: Edition 01" : "Vector";
     if (view !== "eras") root.style.removeProperty("--hot");
     fitAll();
