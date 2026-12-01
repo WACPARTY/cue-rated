@@ -105,14 +105,15 @@
 
   function page(noteHtml) {
     if (S.offline) return '<header class="page-head"><h1>Admin</h1><p class="soft">The orders desk switches on once Vector’s database (Supabase) is connected. Until then, orders and payment screenshots arrive on WhatsApp: confirm them there and reply with seat numbers.</p></header>';
-    if (!S.canEdit) return '<header class="page-head"><h1>Admin</h1><p class="soft">For Vector’s team. Sign in with a team account to confirm payments.</p></header>';
+    if (!S.canEdit) return '<header class="page-head"><h1>Admin</h1><p class="soft">For Vector’s team. Sign in with your authorised team account to confirm payments.</p></header>' +
+      '<form class="form" data-admin-auth style="max-width:480px"><label>Email address<input name="email" type="email" value="Fawolepeters@gmail.com" autocomplete="username" required></label><label>Password<input name="password" type="password" minlength="8" autocomplete="current-password" required></label><div class="row"><button class="btn hot" type="submit" data-auth-action="signin">Sign in</button><button class="btn" type="submit" data-auth-action="signup">Create team account</button></div><p class="small soft" data-auth-message role="status">First-time setup: create your account with the authorised email. If email confirmation is enabled, confirm the link sent to your inbox, then sign in.</p></form>';
     const g = groups(), paid = g.paid, revenue = paid.reduce((a, o) => a + amt(o), 0), seats = paid.reduce((a, o) => a + (o.seats || []).length, 0);
     const count = { confirm: g.confirm.length, awaiting: g.awaiting.length, paid: paid.length, rejected: g.rejected.length };
     const body = tab === "cues" ? cuesTab() : tab === "settings" ? settingsTab() : tab === "match" ? matchTab()
       : tab === "confirm" ? ordersTab(g.confirm, "No proofs waiting. New ones land here when a fan taps “I’ve paid”.")
       : tab === "awaiting" ? ordersTab(g.awaiting, "No one is mid-transfer.")
       : tab === "paid" ? ordersTab(paid, "No confirmed tickets yet.") : ordersTab(g.rejected, "Nothing released.");
-    return '<header class="page-head"><h1>Admin</h1><div class="row"><a class="btn" href="#door">Door check-in</a><a class="btn" href="#backstage">Backstage</a><button class="btn" type="button" data-adm="csv">Export orders</button></div></header>' + (noteHtml || "") +
+    return '<header class="page-head"><h1>Admin</h1><div class="row"><a class="btn" href="#door">Door check-in</a><a class="btn" href="#backstage">Backstage</a><button class="btn" type="button" data-adm="csv">Export orders</button><button class="btn" type="button" data-adm="signout">Sign out</button></div></header>' + (noteHtml || "") +
       '<div class="adm-stats"><div class="hot"><b>' + count.confirm + "</b>to confirm</div><div><b>" + count.awaiting + "</b>awaiting transfer</div><div><b>" + A().naira(revenue) + "</b>confirmed</div><div><b>" + seats + "</b>seats sold</div></div>" +
       '<nav class="adm-tabs" role="tablist">' + TABS.map(([k, l]) => '<button role="tab" type="button" aria-selected="' + (tab === k) + '" data-adm-tab="' + k + '">' + l + (count[k] !== undefined ? " <i>" + count[k] + "</i>" : "") + "</button>").join("") + "</nav>" +
       '<div class="adm-body">' + body + "</div>";
@@ -124,6 +125,7 @@
     if (t) { tab = t.getAttribute("data-adm-tab"); A().render(); return; }
     const b = e.target.closest("[data-adm]"); if (!b || busy) return;
     const act = b.getAttribute("data-adm"), code = b.getAttribute("data-code");
+    if (act === "signout") { try { await VS.adminSignOut(); A().flash({ text: "Signed out." }); } catch (err) { A().flash({ text: err.message || "Couldn’t sign out.", bad: true }); } A().render(); return; }
     if (act === "csv") {
       const rows = [["code", "status", "name", "phone", "email", "seats", "amount", "reserved", "proof", "confirmed"]].concat((S.orders || []).map((o) => [o.code, o.status, (o.fan && o.fan.name) || o.name, (o.fan && o.fan.phone) || o.phone, (o.fan && o.fan.email) || o.email, (o.seats || []).join(" "), amt(o), o.at, o.proofAt, o.payment && o.payment.at]));
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([rows.map((r) => r.map((c) => '"' + String(c || "").replace(/"/g, '""') + '"').join(",")).join("\n")], { type: "text/csv" })); a.download = "cue-rated-orders.csv"; a.click(); return;
@@ -152,6 +154,23 @@
     document.querySelectorAll(".adm-card").forEach((c) => { c.hidden = v && !c.getAttribute("data-search").includes(v); });
   });
   document.addEventListener("submit", async (e) => {
+    const authForm = e.target.closest("form[data-admin-auth]");
+    if (authForm) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const d = Object.fromEntries(new FormData(authForm).entries());
+      const action = e.submitter && e.submitter.getAttribute("data-auth-action");
+      const message = authForm.querySelector("[data-auth-message]");
+      authForm.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+      try {
+        if (action === "signup") await VS.adminSignUp(d.email.trim(), d.password);
+        else await VS.adminSignIn(d.email.trim(), d.password);
+        A().render();
+      } catch (err) {
+        if (message) message.textContent = err.message || "Couldn’t complete sign-in.";
+        authForm.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+      }
+      return;
+    }
     const form = e.target.closest("form[data-adm-form]"); if (!form) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const kind = form.getAttribute("data-adm-form"), d = Object.fromEntries(new FormData(form).entries());
