@@ -43,10 +43,10 @@
     const c = o.claim || {}, short = c.amount && Number(c.amount) < amt(o);
     const claim = o.status === "proof_sent" || c.name ? '<div class="adm-claim' + (short ? " bad" : "") + '"><span>Says they sent</span><b>' + esc(c.name || "No name given") + (c.bank ? " · " + esc(c.bank) : "") + (c.amount ? " · " + A().naira(c.amount) : "") + "</b>" + (short ? "<em>Less than the order total</em>" : "") + "</div>" : "";
     const wa = "";
-    return '<article class="adm-card' + (ex ? " ex" : "") + '" data-search="' + esc((k + " " + name + " " + phone + " " + (o.seats || []).join(" ")).toLowerCase()) + '">' +
+    return '<article class="adm-card' + (ex ? " ex" : "") + '" data-search="' + esc((k + " " + name + " " + phone + " " + (o.seats || []).join(" ") + " " + (o.section || "")).toLowerCase()) + '">' +
       '<div class="adm-top"><b class="adm-code">' + esc(k) + '</b><span class="adm-amt">' + A().naira(amt(o)) + "</span></div>" +
       '<div class="adm-who"><b>' + esc(name) + "</b>" + (phone ? '<a href="tel:' + esc(phone.replace(/[^\d+]/g, "")) + '">' + esc(phone) + "</a>" : "") + (f.email || o.email ? "<span>" + esc(f.email || o.email) + "</span>" : "") + "</div>" +
-      '<div class="adm-meta"><span>' + (o.seats || []).length + " seat" + ((o.seats || []).length === 1 ? "" : "s") + ": " + esc((o.seats || []).join(", ")) + "</span><span>" + esc(when) + (ex ? " · hold ran out" : "") + "</span></div>" +
+      '<div class="adm-meta"><span>' + (o.section ? (o.qty + " × " + (o.sectionName || o.section)) : ((o.seats || []).length + " seat" + ((o.seats || []).length === 1 ? "" : "s") + ": " + esc((o.seats || []).join(", ")))) + "</span><span>" + esc(when) + (ex ? " · hold ran out" : "") + "</span></div>" +
       claim + '<div class="adm-acts">' + acts + wa + "</div></article>";
   }
 
