@@ -236,7 +236,7 @@
       const mod = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm");
       this.sb = mod.createClient(C.supabaseUrl, C.supabaseAnonKey);
       let { data: { session } } = await this.sb.auth.getSession();
-      if (!session) { const r = await this.sb.auth.signInAnonymously(); session = r.data.session; }
+      if (!session) { const r = await this.sb.auth.signInAnonymously(); if (r.error) throw r.error; session = r.data.session; }
       S.uid = session.user.id;
       S.verified = !C.requirePhoneCode || !!session.user.phone_confirmed_at;
       const { data: role } = await this.sb.rpc("my_role");
@@ -244,6 +244,36 @@
       await this.refresh();
       setInterval(() => this.refresh(), 15000);
       return true;
+    },
+    async adminSignIn(email, password) {
+      const { error } = await this.sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      const { data: role, error: roleError } = await this.sb.rpc("my_role");
+      if (roleError) throw roleError;
+      const userResult = await this.sb.auth.getUser();
+      S.uid = userResult.data.user.id;
+      S.canEdit = role === "admin";
+      if (!S.canEdit) { await this.sb.auth.signOut(); throw new Error("This account is not authorised for the CUE-RATED admin desk."); }
+      await this.refresh(); emit();
+    },
+    async adminSignUp(email, password) {
+      if (email.toLowerCase() !== "fawolepeters@gmail.com") throw new Error("Only the approved administrator email can create the first team account.");
+      if (String(password || "").length < 8) throw new Error("Use a password with at least 8 characters.");
+      const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname + "#admin" } });
+      if (error) throw error;
+      if (!data.session) throw new Error("Account created. Check your email to confirm the address, then return here and sign in.");
+      const { data: role, error: roleError } = await this.sb.rpc("my_role");
+      if (roleError) throw roleError;
+      if (role !== "admin") throw new Error("Account created, but admin access is not active yet. Confirm your email, then sign in again.");
+      S.uid = data.user.id; S.canEdit = true; await this.refresh(); emit();
+    },
+    async adminSignOut() {
+      const { error } = await this.sb.auth.signOut();
+      if (error) throw error;
+      const { data, error: anonError } = await this.sb.auth.signInAnonymously();
+      if (anonError) throw anonError;
+      S.uid = data.user.id; S.canEdit = false; S.orders = [];
+      await this.refresh(); emit();
     },
     async refresh() {
       const { data, error } = await this.sb.rpc("public_state");
@@ -392,6 +422,9 @@
     hype: (n) => backend.hype(n),
     myStatus: () => ticketStatus(S.myTicket, S.myPayment),
     amountOf,
+    adminSignIn: (email, password) => backend.adminSignIn ? backend.adminSignIn(email, password) : Promise.reject(new Error("Team sign-in is available only in live mode.")),
+    adminSignUp: (email, password) => backend.adminSignUp ? backend.adminSignUp(email, password) : Promise.reject(new Error("Team account setup is available only in live mode.")),
+    adminSignOut: () => backend.adminSignOut ? backend.adminSignOut() : Promise.reject(new Error("Team sign-out is available only in live mode.")),
     requestCode: (phone) => (backend.requestCode ? backend.requestCode(phone) : Promise.resolve()),
     verifyCode: (phone, token) => (backend.verifyCode ? backend.verifyCode(phone, token) : Promise.resolve()),
     needsCode: () => S.mode === "live" && C.requirePhoneCode && !S.verified,
