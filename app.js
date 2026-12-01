@@ -335,7 +335,16 @@
   }
   function doorPage() {
     if (!S.canEdit) return '<header class="page-head"><h1>Door</h1><p class="soft">For Vector’s door team.</p></header>';
-    const r = door ? '<div class="door-result ' + (door.ok ? "ok" : "no") + '" role="status">' + (door.ok ? "Let in. " + esc((door.ticket.seats || []).join(", ")) : esc(door.reason)) + "</div>" : "";
+    const dt = door && door.ticket ? door.ticket : {};
+    const checkedAt = door && door.checked_in_at ? new Date(door.checked_in_at).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit", hour12: true }) : "";
+    const r = door ? '<section class="door-result ' + (door.ok ? "ok" : "no") + '" role="status" style="padding:22px 20px;margin:16px 0;border-radius:16px;font-size:16px;line-height:1.5">' +
+      '<div style="font-size:22px;font-weight:900;letter-spacing:.04em;margin-bottom:12px">' + (door.ok ? "✓ CHECKED IN" : door.already ? "ALREADY SCANNED" : "NOT ADMITTED") + '</div>' +
+      (dt.name ? '<div style="font-size:21px;font-weight:800;margin:4px 0">' + esc(dt.name) + '</div>' : '') +
+      (dt.seats && dt.seats.length ? '<div style="font-size:18px;font-weight:700;margin:4px 0">Seat: ' + esc(dt.seats.join(", ")) + '</div>' : '') +
+      (dt.code ? '<div style="font-size:14px;opacity:.85;margin-top:6px">Ticket ' + esc(dt.code) + '</div>' : '') +
+      (checkedAt ? '<div style="font-size:15px;font-weight:700;margin-top:8px">Scanned at ' + esc(checkedAt) + '</div>' : '') +
+      (!door.ok ? '<div style="font-size:16px;margin-top:8px">' + esc(door.reason || "Check-in unsuccessful.") + '</div>' : '') +
+      '</section>' : "";
     return '<header class="page-head"><h1>Door</h1><p class="soft">Scan a ticket QR, or type the code.</p></header>' + r +
       '<div class="wrap"><video class="scan" data-scan playsinline muted hidden></video><div class="row" style="margin:12px 0"><button class="btn hot" data-act="scan">Scan with camera</button></div>' +
       '<form class="form" data-form="door"><label>Ticket code<input name="code" required placeholder="VTV-XXXXXX" autocapitalize="characters"></label><button class="btn led" type="submit">Check in</button></form></div>';
