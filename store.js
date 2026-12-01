@@ -294,6 +294,12 @@
     },
     async saveConfig(patch) { const { error } = await this.sb.rpc("save_config", { patch }); if (error) throw error; await this.refresh(); },
     async join(fan) { const { error } = await this.sb.rpc("join_fan", { p: fan }); if (error) throw error; await this.refresh(); },
+    async sendAdminTestEmail() {
+      const { data, error } = await this.sb.functions.invoke("cue-rated-email", { body: { event: "admin_test" } });
+      if (error) throw error;
+      if (!data || !data.ok) throw new Error((data && data.error) || "Test email failed.");
+      return data;
+    },
     async notifyEmail(event, orderCode) {
       try {
         const { error } = await this.sb.functions.invoke("cue-rated-email", { body: { event, order_code: orderCode } });
