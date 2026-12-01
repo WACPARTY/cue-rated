@@ -459,6 +459,7 @@
     deleteVoem: (id) => backend.deleteVoem(id),
     checkIn: (code) => backend.checkIn(code),
     claimPaid: (claim) => backend.claimPaid(claim),
+    sendAdminTestEmail: () => backend && backend.sendAdminTestEmail ? backend.sendAdminTestEmail() : Promise.reject(new Error("Email testing is available only in live admin mode.")),
     book: (sec, qty, fan) => backend && backend.book ? backend.book(sec, qty, fan) : Promise.reject(new Error("Bookings are paused because the live ticket database is unavailable. Please try again shortly.")),
     decide: (o, status) => backend.decide(o, status),
     release: (o) => backend.release(o),
